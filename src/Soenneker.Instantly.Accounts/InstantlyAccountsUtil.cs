@@ -49,19 +49,13 @@ public sealed class InstantlyAccountsUtil : IInstantlyAccountsUtil
 
     public async ValueTask<ListAccount200Response> GetAllAccounts(DateTimeOffset? startingAfter = null, CancellationToken cancellationToken = default)
     {
-        var result = new ListAccount200Response
-        {
-            Items = []
-        };
-
+        var result = new ListAccount200Response();
         const int batchSize = 100;
-
+        InstantlyOpenApiClient client = await _instantlyOpenApiClientUtil.Get(cancellationToken).NoSync();
+        var accounts = client.Api.V2.Accounts;
         while (true)
         {
-            InstantlyOpenApiClient client = await _instantlyOpenApiClientUtil.Get(cancellationToken)
-                                                                             .NoSync();
-
-            ListAccount200Response? response = await client.Api.V2.Accounts.GetAsync(config =>
+            ListAccount200Response? response = await accounts.GetAsync(config =>
             {
                 config.QueryParameters.Limit = batchSize;
 
@@ -77,7 +71,8 @@ public sealed class InstantlyAccountsUtil : IInstantlyAccountsUtil
                 break;
             }
 
-            result.Items.AddRange(response.Items);
+            if (result.Items == null) result.Items = response.Items;
+            else result.Items.AddRange(response.Items);
 
             if (response.Items.Count < batchSize)
             {
@@ -95,6 +90,7 @@ public sealed class InstantlyAccountsUtil : IInstantlyAccountsUtil
             startingAfter = nextStartingAfter;
         }
 
+        result.Items ??= [];
         return result;
     }
 }
